@@ -292,7 +292,7 @@ function breakEven(N, s, r) {
 const C = {
   ink: "#0B1F33", navy: "#12395B", paper: "#F6F5F1", card: "#FFFFFF", line: "#DAD8D0",
   positive: "#1B6E4A", negative: "#A63D2F", gold: "#A8823C", muted: "#616B76",
-  buy: "#12395B", rp: "#8C5A3C", sp: "#1B6E4A", qqq: "#A8823C", capital: "#C3C8CD",
+  buy: "#12395B", rp: "#6B4226", sp: "#1B6E4A", qqq: "#A8823C", capital: "#C3C8CD",
 };
 const fmt$ = (n) => {
   if (!isFinite(n)) return "n/a";
@@ -607,52 +607,70 @@ function Dashboard() {
     { dim: "Where you actually live",
       buy: `The ${fmt$(S.price)} house you own.`,
       rp: "Whatever you rent — often smaller than the house you chose not to buy — while owning a different house you never occupy.",
-      idx: "Whatever you rent. Cheaper rent means more invested and less space." },
+      sp: "Whatever you rent. Cheaper rent means more invested and less space.",
+      qqq: "Same as B2." },
     { dim: "Is it like-for-like?",
       buy: "This is the benchmark.",
       rp: `Only if your rent matches the market rent of the house itself (${fmt$(S.mktRent0 / 12)}/mo here). Below that you are comparing different standards of living.`,
-      idx: `Only at ${fmt$(S.mktRent0 / 12)}/mo. Lower rent trades housing quality for investable cash.` },
+      sp: `Only at ${fmt$(S.mktRent0 / 12)}/mo. Lower rent trades housing quality for investable cash.`,
+      qqq: "Same as B2." },
     { dim: "Housing cost certainty",
       buy: `P&I fixed at ${fmt$(S.pi / 12)}/mo (${pctTrim(S.rate)}) for ${S.term} years. The strongest structural argument for buying.`,
       rp: "Exposed to rent increases as a tenant and to vacancy as a landlord — the same risk twice.",
-      idx: `Fully exposed to market rent, modelled at ${pct(S.rentG)}/yr growth.` },
+      sp: `Fully exposed to market rent, modelled at ${pct(S.rentG)}/yr growth.`,
+      qqq: "Same as B2." },
     { dim: "Property tax growth",
       buy: S.capped ? `Capped at ${pct(S.cpi)}/yr for homesteads; mandatory statewide from 2027.` : "Uncapped in this run — tracks full market value.",
       rp: "Uncapped — investment property is explicitly excluded from the homestead cap.",
-      idx: "Reaches you indirectly through rent." },
+      sp: "Reaches you indirectly through rent.",
+      qqq: "Same as B2." },
     { dim: "Tax on the gain",
       buy: `§121 excludes ${fmt$(S.sec121)} of gain. ${b.tax > 0 ? `This run owes ${fmt$(b.tax)}.` : "This run owes nothing."}`,
       rp: `${pct(S.recapture, 0)} depreciation recapture + ${pct(S.ltcg, 0)} LTCG, offset by released passive losses. 1031 can defer.`,
-      idx: `${pct(S.ltcg, 0)} LTCG on gains, deferred until sale. Step-up at death.` },
+      sp: `${pct(S.ltcg, 0)} LTCG on gains, deferred until sale. Step-up at death.`,
+      qqq: "Same as B2." },
     { dim: "Extra cash required",
       buy: "None — the difference is defined by this option.",
       rp: fundable ? "None at this rent level: the difference covers the rental's deficit." : `${fmt$(rp.extra)} beyond the pool over ${year} years.`,
-      idx: "None. The difference is exactly what gets invested." },
+      sp: "None. The difference is exactly what gets invested.",
+      qqq: "Same as B2." },
     { dim: "Forced savings",
       buy: "Principal paydown is automatic and hard to raid.",
       rp: "Also automatic, and harder still to raid.",
-      idx: "Requires investing the difference every year, in every market." },
+      sp: "Requires investing the difference every year, in every market.",
+      qqq: "Same requirement, but harder to hold to — the drawdowns are deeper." },
     { dim: "Diversification",
       buy: "One asset, one street.",
       rp: "One asset, one street, one tenant.",
-      idx: "500 or 100 companies." },
+      sp: "About 500 companies across roughly 11 sectors.",
+      qqq: "100 companies, no financials, heavily tech-weighted — the largest handful are close to half the index." },
+    { dim: "Return assumption used",
+      buy: `${pct(S.appn)}/yr appreciation, levered against ${pct(S.downPct, 0)} down.`,
+      rp: `Same appreciation, plus rent, less every operating cost.`,
+      sp: `${pct(S.spRate)}/yr total return.`,
+      qqq: `${pct(S.qqqRate)}/yr total return — ${S.qqqRate > S.spRate ? "the most optimistic input in the model" : "below the S&P assumption in this run"}.` },
     { dim: "Time & management",
       buy: "Your own repairs and upkeep.",
       rp: `Screening, turnover, disputes, repairs. The ${pct(S.mgmt, 0)} fee reduces the work; it does not remove it.`,
-      idx: "Minutes per year." },
+      sp: "Minutes per year.",
+      qqq: "Same as B2." },
     { dim: "Liquidity",
       buy: `Weeks to months; ${pct(S.sellPct, 0)} to exit.`,
       rp: "Same, and you cannot sell a slice.",
-      idx: "Same-day; partial sales possible." },
+      sp: "Same-day; partial sales possible.",
+      qqq: "Same as B2." },
     { dim: "Control over outcome",
       buy: "Renovate, improve, choose the submarket.",
-      rp: "Highest of the three — buy below market, self-manage, force appreciation.",
-      idx: "None. You take the market's return." },
+      rp: "Highest of the four — buy below market, self-manage, force appreciation.",
+      sp: "None. You take the market's return.",
+      qqq: "Same as B2." },
     { dim: "Worst realistic case",
       buy: `A price fall of roughly ${pct(S.downPct - S.sellPct > 0 ? S.downPct - S.sellPct : 0.01, 0)} plus selling costs erases the equity; you still owe the note.`,
       rp: "The same, plus a non-paying tenant while the mortgage comes due.",
-      idx: "−37% (S&P, 2008) or −53% (QQQ, 2008) on paper. No margin call." },
+      sp: "−37% in 2008, recovered in about four years. No margin call.",
+      qqq: "−53% in 2008, and −83% across 2000–02 — that one took roughly 15 years to regain." },
   ];
+
 
   return (
     <div style={{ background: C.paper, minHeight: "100vh", fontFamily: "'Inter', -apple-system, sans-serif", color: C.ink }}>
@@ -686,7 +704,7 @@ function Dashboard() {
           border-bottom: 2px solid ${C.ink}; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
         table.qt td { padding: 9px 12px; text-align: left; border-bottom: 1px solid ${C.line}; vertical-align: top; line-height: 1.5; }
         table.qt td:first-child { font-weight: 600; color: ${C.ink}; background: #FAFAF7; min-width: 120px; }
-        table.qt td:not(:first-child) { min-width: 210px; color: ${C.muted}; }
+        table.qt td:not(:first-child) { min-width: 172px; color: ${C.muted}; }
         table.qt tr:hover td { background: #FBFBF8; }
         .grid-2 > *, .grid-3 > *, .grid-4 > *, .grid-5 > *, .cost-2 > * { min-width: 0; }
         table.ct { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
@@ -722,8 +740,10 @@ function Dashboard() {
             {" "}<b style={{ color: "#fff" }}>Option B</b> rents housing instead — an apartment, a townhome, or a
             comparable house — and puts two pools of money to work: the {fmt$(S.cap0)} that would have gone to
             the down payment and closing costs, plus each year's difference between what owning would have
-            cost and what renting actually costs. That combined pool goes into <i>one</i> of three vehicles: a
-            rental property, the S&amp;P 500, or QQQ.
+            cost and what renting actually costs. That combined pool goes into <i>one</i> of three vehicles:
+            {" "}<b style={{ color: "#C9A98C" }}>a rental property</b>,
+            {" "}<b style={{ color: "#7FBC9B" }}>the S&amp;P 500</b>, or
+            {" "}<b style={{ color: "#D6B871" }}>QQQ</b>.
           </p>
           <div style={{ marginTop: 20, padding: "13px 16px", background: "rgba(212,150,110,0.12)",
             borderLeft: "3px solid #D8A98C", maxWidth: 720, fontSize: 13, color: "#DCE6EE", lineHeight: 1.6 }}>
@@ -1133,7 +1153,7 @@ function Dashboard() {
             <Line type="monotone" dataKey="buy" name="A · Buy the home" stroke={C.buy} strokeWidth={3} dot={false} />
             <Line type="monotone" dataKey="rp" name="B1 · Rent + rental property" stroke={C.rp} strokeWidth={3} dot={false} />
             <Line type="monotone" dataKey="sp" name="B2 · Rent + S&P 500" stroke={C.sp} strokeWidth={3} dot={false} />
-            <Line type="monotone" dataKey="qqq" name="B3 · Rent + QQQ" stroke={C.qqq} strokeWidth={2.2} dot={false} />
+            <Line type="monotone" dataKey="qqq" name="B3 · Rent + QQQ" stroke={C.qqq} strokeWidth={3} dot={false} />
           </LineChart>
         </ResponsiveContainer>
         <Note>
@@ -1545,7 +1565,7 @@ function Dashboard() {
             <Line type="monotone" dataKey="buy" name="A · Buy the home" stroke={C.buy} strokeWidth={3} dot={false} />
             <Line type="monotone" dataKey="rp" name="B1 · Rent + rental property" stroke={C.rp} strokeWidth={3} dot={false} />
             <Line type="monotone" dataKey="sp" name="B2 · Rent + S&P 500" stroke={C.sp} strokeWidth={3} dot={false} />
-            <Line type="monotone" dataKey="qqq" name="B3 · Rent + QQQ" stroke={C.qqq} strokeWidth={2.4} strokeDasharray="4 3" dot={false} />
+            <Line type="monotone" dataKey="qqq" name="B3 · Rent + QQQ" stroke={C.qqq} strokeWidth={3} dot={false} />
           </LineChart>
         </ResponsiveContainer>
         <Note>
@@ -1560,24 +1580,30 @@ function Dashboard() {
 
       {/* ===================== EXHIBIT 9 ===================== */}
       <Exhibit number="9" title="What the dollars do not capture"
-        subtitle="Option A against the three Option B vehicles">
+        subtitle="All four options, one column each — QQQ shown separately from the S&P since they differ on concentration and drawdown">
         <div style={{ overflowX: "auto" }}>
           <table className="qt">
             <thead>
               <tr><th></th>
                 <th style={{ color: C.buy }}>A · Buy the Home</th>
                 <th style={{ color: C.rp }}>B1 · Rental Property</th>
-                <th style={{ color: C.sp }}>B2 / B3 · S&amp;P or QQQ</th></tr>
+                <th style={{ color: C.sp }}>B2 · S&amp;P 500</th>
+                <th style={{ color: C.qqq }}>B3 · QQQ</th></tr>
             </thead>
             <tbody>
               {QUALITATIVE.map((r, i) => (
-                <tr key={i}><td>{r.dim}</td><td>{r.buy}</td><td>{r.rp}</td><td>{r.idx}</td></tr>
+                <tr key={i}>
+                  <td>{r.dim}</td><td>{r.buy}</td><td>{r.rp}</td><td>{r.sp}</td>
+                  <td style={{ color: r.qqq === "Same as B2." ? "#9AA3AB" : undefined }}>{r.qqq}</td>
+                </tr>
               ))}
             </tbody>
           </table>
         </div>
         <Note>
-          The first two rows are the ones this model cannot price for you. Every dollar of Option B's advantage
+          Where QQQ reads &ldquo;same as B2&rdquo; the two index options genuinely do not differ; the rows where
+          they do — diversification, drawdown, and the return assumed — are the ones worth weighing before
+          taking the higher QQQ figure at face value. The first two rows are the ones this model cannot price for you. Every dollar of Option B's advantage
           at rents below this house's own market rent is partly a return on capital and partly the result of
           consuming less housing — and no spreadsheet can tell you what a smaller home is worth to your
           household. Option B1 carries a second unpriced risk: it makes you a tenant and a landlord at once,

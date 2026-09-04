@@ -314,6 +314,21 @@ const fmtK = (n) => {
   if (a >= 1e6) return sg + "$" + (a / 1e6).toFixed(1) + "M";
   return sg + "$" + Math.round(a / 1000) + "k";
 };
+/* Exhibit 10 packs 13 columns into the card, so no cell may exceed ~10
+   characters. Keep full digits whenever they fit and only fall back to
+   compact notation when the string would actually be too long — a fixed
+   dollar threshold is the wrong test, because the minus sign costs a
+   character too. Guarantees a maximum of 10 characters. */
+const fmtN = (n) => {
+  const full = fmt$(n);
+  if (full.length <= 10) return full;
+  if (!isFinite(n)) return "n/a";
+  const a = Math.abs(n), sg = n < 0 ? "−$" : "$";
+  if (a >= 1e12) return sg + (a / 1e12).toFixed(1) + "T";
+  if (a >= 1e9) return sg + (a / 1e9).toFixed(1) + "B";
+  if (a >= 1e6) return sg + (a / 1e6).toFixed(2) + "M";
+  return sg + Math.round(a / 1000) + "k";
+};
 /* Table formatter: the cost tables use fixed column widths, so above
    $10M switch to compact notation rather than let digits overflow. */
 const fmtT = (n) => {
@@ -466,7 +481,7 @@ function Dashboard() {
         rentCost: rentCost(n, S), diff: oc - rentCost(n, S),
         rGross: p.gross, rVac: -p.vac, rMgmt: -p.mgmt, rTax: -p.tax, rIns: -p.ins, rPmi: -p.pmi,
         rMaint: -p.maint, rHoa: -p.hoa, rLease: -p.lease, rPI: -p.pi,
-        rDeficit: -p.cash, netToReserve: Math.max(0, oc - rentCost(n, S)) + p.cash,
+        rDeficit: -p.cash, rCash: p.cash, netToReserve: Math.max(0, oc - rentCost(n, S)) + p.cash,
       });
     }
 
@@ -697,8 +712,39 @@ function Dashboard() {
           box-shadow: 1px 0 0 ${C.line};
         }
         table.rt tr:hover td.pin { background: #FAFAF7; }
-        table.rt.tight th { padding: 7px 7px; font-size: 10px; }
-        table.rt.tight td { padding: 6px 7px; font-size: 12px; }
+        /* Exhibit 10 has 13 columns. Fixed layout with explicit widths plus
+           WRAPPED headers lets the whole table fit the card without
+           horizontal scrolling, which frees room for larger data type. */
+        table.rt.fit { table-layout: fixed; width: 100%; min-width: 980px; }
+        table.rt.fit th {
+          padding: 6px 5px; font-size: 10px; letter-spacing: 0.3px;
+          white-space: normal; line-height: 1.22; vertical-align: bottom;
+        }
+        table.rt.fit td { padding: 6px 5px; font-size: 12px; white-space: nowrap; }
+        /* two-tier header: light rule under the centred group labels, the
+           strong rule under the column labels, so the top edge is even */
+        table.rt.fit thead th { border-bottom: none; }
+        table.rt.fit thead tr:last-child th,
+        table.rt.fit thead th.spanned { border-bottom: 2px solid ${C.ink}; }
+        table.rt.fit thead th.spanned { vertical-align: bottom; padding-bottom: 6px; }
+        table.rt.fit thead th.grp {
+          text-align: center; border-bottom: 1px solid ${C.line};
+          font-size: 9.5px; letter-spacing: 0.9px; font-weight: 700;
+          padding: 2px 6px 5px; color: ${C.gold}; white-space: nowrap;
+        }
+        /* faint vertical rule where one group ends and the next begins */
+        table.rt.fit th.gs, table.rt.fit td.gs { border-left: 1px solid ${C.line}; }
+        table.rt.fit thead tr:last-child th { padding-top: 6px; }
+        /* Centre every header cell. The override is needed because the base
+           sheet right-aligns th and left-aligns :first-child — and after the
+           two-tier split "To Own" became the first child of its own row,
+           which stranded it on the left. */
+        table.rt.fit thead th,
+        table.rt.fit thead th:first-child { text-align: center; vertical-align: bottom; }
+        table.rt.fit thead th.spanned { vertical-align: bottom; }
+        /* Year is a short integer, so centre it under its centred header;
+           every money column stays right-aligned so digits line up. */
+        table.rt.fit td.pin { text-align: center; }
         table.qt { width: 100%; border-collapse: collapse; font-size: 12px; }
         table.qt th { font-family: 'Inter', sans-serif; font-weight: 700; text-align: left; padding: 9px 12px;
           border-bottom: 2px solid ${C.ink}; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
@@ -1343,7 +1389,7 @@ function Dashboard() {
                 <CostRow label="Mortgage insurance (PMI)" y1={totals.y1.rpPmi} total={totals.rp.pmi} years={year} />
                 <CostRow label="Mortgage P&amp;I" y1={totals.y1.rpPI} total={totals.rp.pi} years={year} />
                 <CostRow label="Total costs before rent" y1={totals.y1.rpCosts} total={totals.rp.costs} years={year} bold />
-                <CostRow label="Net cash the rental demands" y1={totals.y1.rpDeficit} total={totals.rp.deficit} years={year} bold color={C.rp} big />
+                <CostRow label={totals.rp.deficit >= 0 ? "Net cash the rental demands" : "Net cash the rental generates"} y1={totals.y1.rpDeficit} total={totals.rp.deficit} years={year} bold color={C.rp} big />
               </tbody>
             </table>
           </div>
@@ -1436,7 +1482,7 @@ function Dashboard() {
             <Bar dataKey="rTax" name="Property tax (uncapped)" stackId="a" fill="#704F1F" />
             <Bar dataKey="rPmi" name="Mortgage insurance (PMI)" stackId="a" fill="#5A7A93" />
             <Bar dataKey="rPI" name="Mortgage P&I" stackId="a" fill={C.negative} />
-            <Line type="monotone" dataKey="rDeficit" name="Cash the rental demands" stroke={C.rp} strokeWidth={3} dot={false} />
+            <Line type="monotone" dataKey="rCash" name="Net cash flow (− means it needs cash)" stroke={C.rp} strokeWidth={3} dot={false} />
             <Line type="monotone" dataKey="diff" name="Difference available" stroke={C.sp} strokeWidth={2} strokeDasharray="4 3" dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
@@ -1613,13 +1659,26 @@ function Dashboard() {
       </Exhibit>
 
       {/* ===================== EXHIBIT 10 ===================== */}
-      <Exhibit number="10" title={`Year-by-year detail, years 1–${year}`} subtitle="Supporting data for Exhibits 2, 3, and 5">
+      <Exhibit number="10" title={`Year-by-year detail, years 1–${year}`} subtitle="Supporting data for Exhibits 2, 3, and 5 — all thirteen columns, no scrolling">
         <div style={{ overflowX: "auto" }}>
-          <table className="rt tight">
+          <table className="rt fit">
+            <colgroup>
+              <col style={{ width: "4%" }} />
+              {Array.from({ length: 12 }).map((_, i) => (<col key={i} style={{ width: "8%" }} />))}
+            </colgroup>
             <thead>
-              <tr><th className="pin">Year</th><th>Home Value</th><th>Cost to Own</th><th>Cost to Rent</th><th>Difference</th>
-                <th>Rental Collected</th><th>Rental Costs</th><th>Rental Deficit</th><th>Net to Reserve</th>
-                <th>A · Buy</th><th>B1 · Rental</th><th>B2 · S&amp;P</th><th>B3 · QQQ</th></tr>
+              <tr>
+                <th className="pin spanned" rowSpan={2}>Year</th>
+                <th className="spanned" rowSpan={2}>Home Value</th>
+                <th className="grp gs" colSpan={3}>Annual cost of housing</th>
+                <th className="grp gs" colSpan={4}>The rental property · B1</th>
+                <th className="grp gs" colSpan={4}>Net worth if sold that year</th>
+              </tr>
+              <tr>
+                <th className="gs">To Own</th><th>To Rent</th><th>Difference</th>
+                <th className="gs">Collected</th><th>Costs</th><th>Cash Flow</th><th>To Reserve</th>
+                <th className="gs">A · Buy</th><th>B1 · Rental</th><th>B2 · S&amp;P</th><th>B3 · QQQ</th>
+              </tr>
             </thead>
             <tbody className="mono">
               {rows.slice(0, year).map((r, idx) => {
@@ -1627,18 +1686,18 @@ function Dashboard() {
                 return (
                   <tr key={r.year}>
                     <td className="pin" style={{ fontFamily: "Inter", fontWeight: 600 }}>{r.year}</td>
-                    <td>{fmt$(r.mv)}</td>
-                    <td style={{ fontWeight: 600 }}>{fmt$(r.ownCost)}</td>
-                    <td>{fmt$(r.rentCost)}</td>
-                    <td style={{ color: r.diff >= 0 ? C.ink : C.positive, fontWeight: 600 }}>{fmt$(r.diff)}</td>
-                    <td>{fmt$(r.rGross + r.rVac)}</td>
-                    <td>{fmt$(r.rMgmt + r.rTax + r.rIns + r.rMaint + r.rHoa + r.rLease + r.rPI)}</td>
-                    <td style={{ color: C.negative, fontWeight: 600 }}>{fmt$(r.rDeficit)}</td>
-                    <td style={{ color: r.netToReserve >= 0 ? C.positive : C.negative }}>{fmt$(r.netToReserve)}</td>
-                    <td style={{ color: C.buy }}>{fmt$(t.buy)}</td>
-                    <td style={{ color: C.rp }}>{fmt$(t.rp)}</td>
-                    <td style={{ color: C.sp }}>{fmt$(t.sp)}</td>
-                    <td style={{ color: C.qqq }}>{fmt$(t.qqq)}</td>
+                    <td>{fmtN(r.mv)}</td>
+                    <td className="gs" style={{ fontWeight: 600 }}>{fmtN(r.ownCost)}</td>
+                    <td>{fmtN(r.rentCost)}</td>
+                    <td style={{ color: r.diff >= 0 ? C.ink : "#9AA3AB", fontWeight: 600 }}>{fmtN(r.diff)}</td>
+                    <td className="gs">{fmtN(r.rGross + r.rVac)}</td>
+                    <td>{fmtN(r.rMgmt + r.rTax + r.rIns + r.rMaint + r.rHoa + r.rLease + r.rPmi + r.rPI)}</td>
+                    <td style={{ color: r.rCash >= 0 ? C.positive : C.negative, fontWeight: 600 }}>{fmtN(r.rCash)}</td>
+                    <td style={{ color: r.netToReserve >= 0 ? C.positive : C.negative }}>{fmtN(r.netToReserve)}</td>
+                    <td className="gs" style={{ color: C.buy }}>{fmtN(t.buy)}</td>
+                    <td style={{ color: C.rp }}>{fmtN(t.rp)}</td>
+                    <td style={{ color: C.sp }}>{fmtN(t.sp)}</td>
+                    <td style={{ color: C.qqq }}>{fmtN(t.qqq)}</td>
                   </tr>
                 );
               })}
@@ -1646,9 +1705,19 @@ function Dashboard() {
           </table>
         </div>
         <Note>
-          &ldquo;Net to reserve&rdquo; is the difference minus the rental's deficit. Positive amounts build
-          Option B1's cash reserve at an after-tax {pct(S.reserveNet, 2)}; negative amounts are topped up from
-          income and counted as extra capital committed.
+          <b>Cash flow</b> is signed, so the column needs no separate deficit and surplus versions:
+          {" "}<span style={{ color: C.negative, fontWeight: 600 }}>negative</span> means the property needs
+          cash that year, <span style={{ color: C.positive, fontWeight: 600 }}>positive</span> means it throws
+          cash off. It is simply Collected plus Costs, so each row adds across — and at a low enough mortgage
+          rate it flips positive, which is why the sign matters rather than the label.
+          {" "}<b>To reserve</b> is what flows into Option B1's reserve each year: the
+          {" "}<i>surplus</i> difference — counted only in years when owning costs more than renting — plus
+          that cash flow. In a year where renting costs more there is no surplus to contribute, so only the
+          rental's cash flow goes in; those differences are greyed out, and that is why this column is not
+          simply Difference plus Cash Flow in those rows. A negative total draws down whatever reserve has
+          already built up <i>first</i>, and only the part the reserve cannot cover is funded from income and
+          counted as extra capital committed. The reserve itself compounds at an after-tax
+          {" "}{pct(S.reserveNet, 2)}.
         </Note>
       </Exhibit>
 
